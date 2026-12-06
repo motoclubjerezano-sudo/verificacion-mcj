@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verificación de Socio - Moto Club Jerezano</title>
+    <style>
+        body { font-family: sans-serif; text-align: center; padding: 50px; background-color: #f4f4f4; }
+        .card { background: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); max-width: 400px; margin: auto; }
+        .activo { color: green; font-size: 2em; font-weight: bold; }
+        .inactivo { color: red; font-size: 2em; font-weight: bold; }
+        .error { color: orange; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>Moto Club Jerezano</h1>
+        <div id="resultado"><p>Cargando...</p></div>
+    </div>
+    <script>
+        // 1. Obtener el token de la URL (ej: ?token=a1b2c3d4e5)
+        const params = new URLSearchParams(window.location.search);
+        const token = params.get('token');
+        const resultadoDiv = document.getElementById('resultado');
+
+        if (!token) {
+            resultadoDiv.innerHTML = '<p class="error">Token no válido.</p>';
+        } else {
+            // 2. URL de tu Google Sheet publicada como CSV (PEGA AQUÍ TU URL)
+            const csvUrl = 'TU_URL_DE_GOOGLE_SHEET_PUBLICADA_COMO_CSV';
+
+            fetch(csvUrl)
+                .then(response => response.text())
+                .then(csv => {
+                    // 3. Lógica simple para buscar el token en el CSV
+                    const lineas = csv.split('\n');
+                    let encontrado = false;
+                    for (let i = 1; i < lineas.length; i++) { // Empezar en 1 para saltar cabecera
+                        const columnas = lineas[i].split(',');
+                        // Suponiendo que Token está en la columna D (índice 3) y Estado en la C (índice 2)
+                        if (columnas[3] && columnas[3].trim() === token) {
+                            encontrado = true;
+                            const estado = columnas[2].trim().toUpperCase();
+                            const nombre = columnas[1].trim();
+                            if (estado === 'ACTIVO') {
+                                resultadoDiv.innerHTML = `<p><strong>${nombre}</strong></p><p class="activo">SOCIO ACTIVO</p>`;
+                            } else {
+                                resultadoDiv.innerHTML = `<p><strong>${nombre}</strong></p><p class="inactivo">SOCIO NO ACTIVO / CADUCADO</p>`;
+                            }
+                            break;
+                        }
+                    }
+                    if (!encontrado) {
+                        resultadoDiv.innerHTML = '<p class="error">Socio no encontrado.</p>';
+                    }
+                })
+                .catch(error => {
+                    resultadoDiv.innerHTML = '<p class="error">Error al verificar. Inténtalo más tarde.</p>';
+                });
+        }
+    </script>
+</body>
+</html>
