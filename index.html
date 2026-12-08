@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Verificación de Socio - Moto Club Jerezano</title>
     <style>
-        body { font-family: sans-serif; text-align: center; padding: 50px; background-color: #f4f4f4; }
+        body { font-family: sans-serif; text-align: center; padding: 40px 20px; background-color: #f4f4f4; }
         .card { background: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); max-width: 400px; margin: auto; }
         .activo { color: green; font-size: 1.8em; font-weight: bold; margin: 10px 0; }
         .inactivo { color: red; font-size: 1.8em; font-weight: bold; margin: 10px 0; }
@@ -20,30 +20,72 @@
     </div>
     <script>
         const params = new URLSearchParams(window.location.search);
-        const token = params.get('token');
+        const token = (params.get('token') || '').trim();
         const resultadoDiv = document.getElementById('resultado');
 
-        if (!token) {
-            resultadoDiv.innerHTML = '<p class="error">Token no válido.</p>';
-        } else {
-            // ⚠️ PEGA AQUÍ TU URL DE GOOGLE SHEETS PUBLICADA COMO CSV
-            const csvUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRn0H50GuASQPHly9iFp8h2uhuqhtbRgPuMHDmzsamfgSgW78rTCfMcg_UzAv1XPsBqHxgDJm37hJ_g/pub?gid=0&single=true&output=csv';
+        // ⚠️ PEGA AQUÍ TU URL DE GOOGLE SHEETS PUBLICADA COMO CSV
+        const csvUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRn0H50GuASQPHly9iFp8h2uhuqhtbRgPuMHDmzsamfgSgW78rTCfMcg_UzAv1XPsBqHxgDJm37hJ_g/pub?gid=0&single=true&output=csv';
 
-            fetch(csvUrl)
-                .then(response => response.text())
+        function parseCSVLine(linea) {
+            // Parser simple que respeta comillas dobles
+            const out = [];
+            let campo = '';
+            let entreComillas = false;
+            for (let c = 0; c < linea.length; c++) {
+                const ch = linea[c];
+                if (entreComillas) {
+                    if (ch === '"' && linea[c+1] === '"') { campo += '"'; c++; }
+                    else if (ch === '"') { entreComillas = false; }
+                    else { campo += ch; }
+                } else {
+                    if (ch === '"') { entreComillas = true; }
+                    else if (ch === ',') { out.push(campo); campo = ''; }
+                    else { campo += ch; }
+                }
+            }
+            out.push(campo);
+            return out.map(s => s.replace(/\r/g, '').trim());
+        }
+
+        if (!token) {
+            resultadoDiv.innerHTML = '<p class="error">Token no válido en la URL.</p>';
+        } else if (csvUrl.includes('TU_URL_DE_GOOGLE')) {
+            resultadoDiv.innerHTML = '<p class="error">Falta configurar csvUrl en el código.</p>';
+        } else {
+            fetch(csvUrl, { cache: 'no-store' })
+                .then(r => {
+                    if (!r.ok) throw new Error('HTTP ' + r.status);
+                    return r.text();
+                })
                 .then(csv => {
-                    const lineas = csv.split('\n');
+                    const lineas = csv.split('\n').filter(l => l.trim() !== '');
+                    if (lineas.length < 2) {
+                        resultadoDiv.innerHTML = '<p class="error">El CSV está vacío o solo tiene cabecera.</p>';
+                        return;
+                    }
+
+                    // Localizar índices por nombre de cabecera (sin importar el orden)
+                    const cabecera = parseCSVLine(lineas[0]).map(h => h.toUpperCase());
+                    const iNombre   = cabecera.findIndex(h => h.includes('NOMBRE'));
+                    const iApellidos= cabecera.findIndex(h => h.includes('APELLIDO'));
+                    const iEstado   = cabecera.findIndex(h => h.includes('ESTADO'));
+                    const iToken    = cabecera.findIndex(h => h.includes('TOKEN'));
+                    const iAnio     = cabecera.findIndex(h => h.includes('ANIO') || h.includes('AÑO') || h.includes('VALIDEZ'));
+
+                    if (iToken === -1 || iEstado === -1) {
+                        resultadoDiv.innerHTML = '<p class="error">El CSV no tiene columnas Estado o Token_qr.</p>';
+                        return;
+                    }
+
                     let encontrado = false;
                     for (let i = 1; i < lineas.length; i++) {
-                        if (!lineas[i].trim()) continue;
-                        const columnas = lineas[i].split(',');
-                        // 0=ID, 1=Nombre, 2=Apellidos, 3=FechaAlta, 4=Anio, 5=Estado, 6=Token
-                        if (columnas.length >= 7 && columnas[6].trim() === token) {
+                        const cols = parseCSVLine(lineas[i]);
+                        if ((cols[iToken] || '') === token) {
                             encontrado = true;
-                            const nombre = columnas[1].trim();
-                            const apellidos = columnas[2].trim();
-                            const estado = columnas[5].trim().toUpperCase();
-                            const anio = columnas[4].trim();
+                            const nombre = iNombre >= 0 ? cols[iNombre] : '';
+                            const apellidos = iApellidos >= 0 ? cols[iApellidos] : '';
+                            const estado = (cols[iEstado] || '').toUpperCase();
+                            const anio = iAnio >= 0 ? cols[iAnio] : '';
                             const nombreCompleto = (nombre + ' ' + apellidos).trim();
 
                             if (estado === 'ACTIVO') {
@@ -64,10 +106,11 @@
                         resultadoDiv.innerHTML = '<p class="error">Socio no encontrado.</p>';
                     }
                 })
-                .catch(() => {
-                    resultadoDiv.innerHTML = '<p class="error">Error al verificar. Inténtalo más tarde.</p>';
+                .catch(err => {
+                    resultadoDiv.innerHTML = '<p class="error">Error al verificar: ' + err.message + '</p>';
                 });
         }
     </script>
 </body>
 </html>
+           
