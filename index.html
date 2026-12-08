@@ -27,7 +27,7 @@
             resultadoDiv.innerHTML = '<p class="error">Token no válido.</p>';
         } else {
             // ⚠️ PEGA AQUÍ TU URL DE GOOGLE SHEETS PUBLICADA COMO CSV
-            const csvUrl = 'https://drive.google.com/file/d/1msB0VnW5vHukssKjtPaBHtAqE7j4nbd9';
+            const csvUrl = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRn0H50GuASQPHly9iFp8h2uhuqhtbRgPuMHDmzsamfgSgW78rTCfMcg_UzAv1XPsBqHxgDJm37hJ_g/pub?gid=0&single=true&output=csv';
 
             fetch(csvUrl)
                 .then(response => response.text())
